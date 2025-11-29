@@ -1,0 +1,1229 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>לוח בקרה: תיק התערבות 2024</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Chart.js for visualizations -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- Load Material Symbols for icons -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+    <!-- Load Rubik font for better Hebrew display -->
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: 16, 185, 129; /* Emerald 500 */
+        }
+        body {
+            font-family: 'Rubik', sans-serif;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        /* Dark Mode Styles */
+        html.dark body {
+            background-color: #030712; /* Dark background */
+            color: #f3f4f6;
+        }
+        html.dark .dashboard-card {
+            background-color: #111827; /* Slate 900 */
+            border: 1px solid #1f2937; /* Slate 800 */
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+        }
+        html.dark .kpi-value {
+            color: rgb(var(--primary));
+            text-shadow: 0 0 8px rgba(var(--primary), 0.5);
+        }
+        /* Light Mode Styles */
+        html:not(.dark) body {
+            background-color: #f9fafb; /* Light background */
+            color: #1f2937;
+        }
+        html:not(.dark) .dashboard-card {
+            background-color: #ffffff;
+            border: 1px solid #e5e7eb; /* Gray 200 */
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+        html:not(.dark) .kpi-value {
+            color: #059669; /* Emerald 600 */
+            text-shadow: none;
+        }
+        html:not(.dark) select, html:not(.dark) input[type="text"] {
+            background-color: #f3f4f6;
+            border-color: #d1d5db;
+            color: #1f2937;
+        }
+        /* Custom scrollbar for table (Dark Mode) */
+        html.dark #table-container::-webkit-scrollbar-thumb { background: #4b5563; }
+        html.dark #table-container::-webkit-scrollbar-track { background: #1f2937; }
+        /* Custom scrollbar for table (Light Mode) */
+        html:not(.dark) #table-container::-webkit-scrollbar-thumb { background: #9ca3af; }
+        html:not(.dark) #table-container::-webkit-scrollbar-track { background: #f3f4f6; }
+
+        .suggestion-list {
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 min-h-screen">
+
+    <header class="mb-8 relative">
+        <h1 class="text-3xl font-bold text-center border-b pb-4 border-slate-700/50 dark:border-slate-700/50 border-gray-200">
+            <span class="text-emerald-400 dark:text-emerald-400 text-emerald-600">📊</span> לוח בקרה: תיק התערבות שירותי רווחה (2024)
+        </h1>
+        <p class="text-center text-sm text-slate-400 dark:text-slate-400 text-gray-500 mt-2">נתונים מתוך data.gov.il | רשויות, פניות ומקבלי שירות</p>
+        
+        <!-- Theme Toggle Button -->
+        <button id="theme-toggle" class="absolute top-0 left-0 p-2 rounded-full transition-colors duration-200
+               text-slate-400 hover:text-emerald-400 dark:hover:text-emerald-400 hover:bg-slate-700/50 dark:hover:bg-slate-700/50 hover:text-slate-800">
+            <span class="material-symbols-outlined text-xl" id="theme-icon">
+                light_mode 
+            </span>
+        </button>
+    </header>
+
+    <!-- Filter Section -->
+    <section class="dashboard-card p-4 mb-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="lg:col-span-1">
+            <label for="period-filter" class="block text-sm font-medium text-slate-300 dark:text-slate-300 text-gray-700 mb-1">סינון לפי תקופה</label>
+            <select id="period-filter" class="w-full border rounded-lg p-2 text-sm focus:ring-emerald-500 focus:border-emerald-500 transition duration-150
+            bg-slate-800 dark:bg-slate-800 border-slate-700 dark:border-slate-700 text-slate-200 dark:text-slate-200
+            bg-gray-100 border-gray-300 text-gray-800">
+                <option value="">כל התקופות</option>
+                <!-- Options populated by JS -->
+            </select>
+        </div>
+
+        <div class="lg:col-span-1">
+            <label for="region-filter" class="block text-sm font-medium text-slate-300 dark:text-slate-300 text-gray-700 mb-1">סינון לפי מחוז</label>
+            <select id="region-filter" class="w-full border rounded-lg p-2 text-sm focus:ring-emerald-500 focus:border-emerald-500 transition duration-150
+            bg-slate-800 dark:bg-slate-800 border-slate-700 dark:border-slate-700 text-slate-200 dark:text-slate-200
+            bg-gray-100 border-gray-300 text-gray-800">
+                <option value="">כל המחוזות</option>
+                <!-- Options populated by JS -->
+            </select>
+        </div>
+
+        <!-- Authority Filter with Suggestions -->
+        <div class="lg:col-span-2 relative">
+            <label for="authority-filter" class="block text-sm font-medium text-slate-300 dark:text-slate-300 text-gray-700 mb-1">חיפוש רשות</label>
+            <input type="text" id="authority-filter" placeholder="הקלד שם רשות..." autocomplete="off"
+            class="w-full border rounded-lg p-2 text-sm focus:ring-emerald-500 focus:border-emerald-500 transition duration-150
+            bg-slate-800 dark:bg-slate-800 border-slate-700 dark:border-slate-700 text-slate-200 dark:text-slate-200
+            bg-gray-100 border-gray-300 text-gray-800" />
+            
+            <!-- Suggestions Dropdown -->
+            <div id="authority-suggestions" class="absolute w-full mt-1 suggestion-list rounded-lg border shadow-lg hidden
+                 bg-slate-800 dark:bg-slate-800 border-slate-700 dark:border-slate-700
+                 bg-white border-gray-300">
+                <!-- Suggestions populated by JS -->
+            </div>
+        </div>
+
+        <div class="lg:col-span-1 flex items-end">
+            <button id="reset-filters" class="w-full py-2 font-medium rounded-lg hover:bg-slate-600 transition duration-150 text-sm
+            bg-slate-700 dark:bg-slate-700 text-slate-200 dark:text-slate-200
+            bg-gray-600 hover:bg-gray-700 text-white">
+                איפוס מסננים
+            </button>
+        </div>
+    </section>
+
+    <!-- KPIs Section -->
+    <section class="mb-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="dashboard-card p-5 text-center">
+            <p class="text-lg font-bold kpi-value" id="kpi-requests">...</p>
+            <p class="text-sm mt-1 text-slate-400 dark:text-slate-400 text-gray-500">סך כל הפניות</p>
+        </div>
+        <div class="dashboard-card p-5 text-center">
+            <p class="text-lg font-bold kpi-value" id="kpi-recipients">...</p>
+            <p class="text-sm mt-1 text-slate-400 dark:text-slate-400 text-gray-500">סך מקבלי שירות</p>
+        </div>
+        <div class="dashboard-card p-5 text-center">
+            <p class="text-lg font-bold kpi-value" id="kpi-families">...</p>
+            <p class="text-sm mt-1 text-slate-400 dark:text-slate-400 text-gray-500">סך משפחות מטופלות</p>
+        </div>
+        <div class="dashboard-card p-5 text-center">
+            <p class="text-lg font-bold kpi-value" id="kpi-families-children">...</p>
+            <p class="text-sm mt-1 text-slate-400 dark:text-slate-400 text-gray-500">משפחות עם ילדים</p>
+        </div>
+    </section>
+
+    <!-- View Toggles -->
+    <div class="flex justify-center mb-6">
+        <button id="view-overview" class="px-5 py-2 text-sm font-medium rounded-r-lg border transition duration-150">
+            סקירה וגרפים
+        </button>
+        <button id="view-table" class="px-5 py-2 text-sm font-medium rounded-l-lg border transition duration-150">
+            טבלת נתונים מלאה
+        </button>
+    </div>
+
+    <!-- Overview Panel (Default View) -->
+    <section id="overview-panel" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- Column 1: Charts (2/3 width on desktop) -->
+        <div class="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            <!-- Chart 1: Recipients by Region -->
+            <div class="dashboard-card p-4">
+                <h3 class="text-base font-semibold mb-3 border-b pb-2
+                    text-slate-300 dark:text-slate-300 border-slate-700 dark:border-slate-700
+                    text-gray-700 border-gray-200">מקבלי שירות לפי מחוז</h3>
+                <div class="h-64">
+                    <canvas id="region-chart"></canvas>
+                </div>
+            </div>
+
+            <!-- Chart 2: Recipients by Age Group -->
+            <div class="dashboard-card p-4">
+                <h3 class="text-base font-semibold mb-3 border-b pb-2
+                    text-slate-300 dark:text-slate-300 border-slate-700 dark:border-slate-700
+                    text-gray-700 border-gray-200">חלוקת מקבלי שירות לפי גיל</h3>
+                <div class="h-64">
+                    <canvas id="age-chart"></canvas>
+                </div>
+            </div>
+            
+            <!-- Chart 3: Recipients by Gender & Sector -->
+            <div class="dashboard-card p-4 flex flex-col md:flex-row gap-4 md:col-span-2">
+                <div class="w-full md:w-1/2">
+                    <h3 class="text-base font-semibold mb-3 border-b pb-2
+                        text-slate-300 dark:text-slate-300 border-slate-700 dark:border-slate-700
+                        text-gray-700 border-gray-200">חלוקה לפי מגדר</h3>
+                    <div class="h-56 flex justify-center items-center">
+                        <canvas id="gender-chart"></canvas>
+                    </div>
+                </div>
+                <div class="w-full md:w-1/2">
+                    <h3 class="text-base font-semibold mb-3 border-b pb-2
+                        text-slate-300 dark:text-slate-300 border-slate-700 dark:border-slate-700
+                        text-gray-700 border-gray-200">חלוקה לפי מגזר</h3>
+                    <div class="h-56 flex justify-center items-center">
+                        <canvas id="sector-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chart 4: Intervention Case Barriers (horizontal bar) -->
+            <div class="dashboard-card p-4 md:col-span-2">
+                <h3 class="text-base font-semibold mb-3 border-b pb-2
+                    text-slate-300 dark:text-slate-300 border-slate-700 dark:border-slate-700
+                    text-gray-700 border-gray-200">מגמות נזקקות (חסמים ואלימות)</h3>
+                <div class="h-64">
+                    <canvas id="needs-chart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Column 2: Top Authorities (1/3 width on desktop) -->
+        <div class="lg:col-span-1">
+            <div class="dashboard-card p-4 sticky top-4">
+                <h3 class="text-base font-semibold mb-4 border-b pb-2
+                    text-slate-300 dark:text-slate-300 border-slate-700 dark:border-slate-700
+                    text-gray-700 border-gray-200">
+                    5 הרשויות המובילות (מקבלי שירות)
+                </h3>
+                <ul id="top-authorities" class="space-y-3">
+                    <!-- Top authorities populated by JS -->
+                    <li class="text-center text-slate-500 dark:text-slate-500 text-gray-400 text-sm py-4">...טוען נתונים...</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <!-- Table Panel (Hidden by default) -->
+    <section id="table-panel" class="hidden">
+        <div class="dashboard-card p-4">
+            <div class="flex flex-col md:flex-row justify-between items-center mb-4">
+                <span id="table-count" class="text-sm text-slate-400 dark:text-slate-400 text-gray-500">מציג 0-0 מתוך 0 רשומות</span>
+                <div class="flex items-center gap-2 mt-4 md:mt-0">
+                    <label for="table-page-size" class="text-sm text-slate-300 dark:text-slate-300 text-gray-700">רשומות לעמוד:</label>
+                    <select id="table-page-size" class="border rounded-lg p-1 text-sm
+                    bg-slate-800 dark:bg-slate-800 border-slate-700 dark:border-slate-700 text-slate-300 dark:text-slate-300
+                    bg-gray-100 border-gray-300 text-gray-800">
+                        <option value="10">10</option>
+                        <option value="25" selected>25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                    </select>
+                    <button id="table-prev" class="px-3 py-1 text-sm font-medium rounded-lg disabled:opacity-50 transition
+                    bg-slate-700 dark:bg-slate-700 text-slate-200 dark:text-slate-200 hover:bg-slate-600 dark:hover:bg-slate-600
+                    bg-gray-600 text-white hover:bg-gray-700" disabled>
+                        הקודם
+                    </button>
+                    <button id="table-next" class="px-3 py-1 text-sm font-medium rounded-lg disabled:opacity-50 transition
+                    bg-slate-700 dark:bg-slate-700 text-slate-200 dark:text-slate-200 hover:bg-slate-600 dark:hover:bg-slate-600
+                    bg-gray-600 text-white hover:bg-gray-700" disabled>
+                        הבא
+                    </button>
+                </div>
+            </div>
+            
+            <div id="table-container" class="overflow-x-auto rounded-lg border dark:border-slate-700 border-gray-300">
+                <table class="min-w-full divide-y dark:divide-slate-700 divide-gray-300 text-sm">
+                    <thead class="dark:bg-slate-800/80 bg-gray-100 sticky top-0">
+                        <tr>
+                            <th class="px-3 py-3 text-right font-medium dark:text-slate-400 text-gray-600 whitespace-nowrap">מחוז</th>
+                            <th class="px-3 py-3 text-right font-medium dark:text-slate-400 text-gray-600 whitespace-nowrap">שם רשות</th>
+                            <th class="px-3 py-3 text-right font-medium dark:text-slate-400 text-gray-600 whitespace-nowrap">פניות</th>
+                            <th class="px-3 py-3 text-right font-medium dark:text-slate-400 text-gray-600 whitespace-nowrap">מקבלי שירות</th>
+                            <th class="px-3 py-3 text-right font-medium dark:text-slate-400 text-gray-600 whitespace-nowrap">משפחות</th>
+                            <th class="px-3 py-3 text-right font-medium dark:text-slate-400 text-gray-600 whitespace-nowrap">משפחות עם ילדים</th>
+                            <th class="px-3 py-3 text-right font-medium dark:text-slate-400 text-gray-600 whitespace-nowrap">עולים חדשים</th>
+                            <th class="px-3 py-3 text-right font-medium dark:text-slate-400 text-gray-600 whitespace-nowrap">זכר</th>
+                            <th class="px-3 py-3 text-right font-medium dark:text-slate-400 text-gray-600 whitespace-nowrap">נקבה</th>
+                            <th class="px-3 py-3 text-right font-medium dark:text-slate-400 text-gray-600 whitespace-nowrap">גיל 0-17</th>
+                            <th class="px-3 py-3 text-right font-medium dark:text-slate-400 text-gray-600 whitespace-nowrap">גיל 18-25</th>
+                            <th class="px-3 py-3 text-right font-medium dark:text-slate-400 text-gray-600 whitespace-nowrap">גיל 26-64</th>
+                            <th class="px-3 py-3 text-right font-medium dark:text-slate-400 text-gray-600 whitespace-nowrap">גיל 65+</th>
+                        </tr>
+                    </thead>
+                    <tbody id="authority-table-body" class="divide-y dark:divide-slate-800 divide-gray-200 dark:text-slate-300 text-gray-800">
+                        <!-- Table rows populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- User's Provided JavaScript Code (Modified slightly for DOMContentLoaded) -->
+    <script>
+        // =============================
+        // קבועים ל-API של data.gov.il
+        // =============================
+        const DATA_API_URL = "https://data.gov.il/api/3/action/datastore_search";
+        const RESOURCE_ID = "3b5313f3-af65-4c77-8a2a-4dacb1cd368e"; // תיק התערבות 2024
+
+        // =============================
+        // קריאת כל הרשומות מה-API (עם עימוד)
+        // =============================
+        async function fetchAllRecords() {
+            const PAGE_SIZE = 1000;
+            let offset = 0;
+            let all = [];
+
+            while (true) {
+                const url =
+                    DATA_API_URL +
+                    "?resource_id=" +
+                    encodeURIComponent(RESOURCE_ID) +
+                    "&limit=" +
+                    PAGE_SIZE +
+                    "&offset=" +
+                    offset;
+
+                let res;
+                try {
+                    // Implement exponential backoff for API calls
+                    let delay = 1000;
+                    for (let i = 0; i < 3; i++) { // Max 3 retries
+                        res = await fetch(url);
+                        if (res.ok) break;
+                        if (i < 2) {
+                            await new Promise(resolve => setTimeout(resolve, delay));
+                            delay *= 2;
+                        } else {
+                            throw new Error(`API request failed with status ${res.status} after multiple retries.`);
+                        }
+                    }
+                    if (!res.ok) throw new Error(`API request failed with status ${res.status}`);
+
+                } catch (e) {
+                    console.error("Fetch error:", e);
+                    throw new Error("כשל בקריאה לשרת הנתונים. ודא חיבור תקין.");
+                }
+
+
+                const json = await res.json();
+                if (!json.success || !json.result) {
+                    throw new Error("Unexpected API response format");
+                }
+
+                const records = json.result.records || [];
+                // Use total from API if available, otherwise rely on records length
+                const total =
+                    typeof json.result.total === "number"
+                        ? json.result.total
+                        : records.length;
+
+                all = all.concat(records);
+                offset += PAGE_SIZE;
+
+                if (all.length >= total || records.length === 0) break;
+            }
+
+            return all;
+        }
+
+        // =============================
+        // מבנה נתונים פנימי אחיד
+        // =============================
+        function normalizeApiRow(row) {
+            return {
+                period: Number(row["תקופה"]) || null,
+                region: String(row["מחוז"] || "").trim(),
+                authorityCode: row["סמל רשות"],
+                authorityName: row["שם רשות"],
+                requests: Number(row["מספר פניות"]) || 0,
+                recipients: Number(row["מספר מקבלי שירות"]) || 0,
+                families:
+                    Number(row["סך כל המשפחות מקבלות השירות"]) || 0,
+                familiesWithChildren:
+                    Number(row["מספר משפחות מקבלות שרות עם ילדים"]) || 0,
+                newImmigrants: Number(row["עולים חדשים"]) || 0,
+
+                male: Number(row["זכר"]) || 0,
+                female: Number(row["נקבה"]) || 0,
+
+                age0_17: Number(row["0-17"]) || 0,
+                age18_25: Number(row["18-25"]) || 0,
+                age26_64: Number(row["26-64"]) || 0,
+                age65Plus: Number(row["65+"]) || 0,
+                ageUnknown: Number(row["גיל לא ידוע"]) || 0,
+
+                sectorJewish: Number(row["יהודי"]) || 0,
+                sectorArab: Number(row["ערבי"]) || 0,
+                sectorOther: Number(row["אחר2"]) || 0,
+                sectorUnknown: Number(row["לא ידוע3"]) || 0,
+
+                barrierFunctional:
+                    Number(row["חסמים תפקודיים אישיים וחברתיים"]) || 0,
+                barrierRiskBehaviors:
+                    Number(row["התנהגויות סיכוניות, שוליות חברתית "]) ||
+                    0,
+                barrierViolence:
+                    Number(row["אלימות, ניצול והזנחה"]) || 0,
+                barrierNone: Number(row["לא זוהתה נזקקות"]) || 0,
+            };
+        }
+
+        // =============================
+        // עזרי חישוב
+        // =============================
+        function sumBy(items, selector) {
+            return items.reduce(
+                (acc, item) => acc + (selector(item) || 0),
+                0
+            );
+        }
+
+        function groupBy(items, keySelector) {
+            const map = new Map();
+            for (const item of items) {
+                const key = keySelector(item) ?? "לא ידוע";
+                if (!map.has(key)) map.set(key, []);
+                map.get(key).push(item);
+            }
+            return map;
+        }
+
+        // =============================
+        // מצב לוח הבקרה
+        // =============================
+        let allRows = [];
+        let filteredRows = [];
+        let allAuthorities = [];
+
+        const state = {
+            period: "",
+            region: "",
+            authoritySearch: "",
+            tablePage: 0,
+            tablePageSize: 25,
+            theme: localStorage.getItem('theme') || 'dark', // 'dark' or 'light'
+        };
+
+        // =============================
+        // DOM Elements
+        // =============================
+        const periodFilterEl =
+            document.getElementById("period-filter");
+        const regionFilterEl =
+            document.getElementById("region-filter");
+        const authorityFilterEl =
+            document.getElementById("authority-filter");
+        const authoritySuggestionsEl =
+            document.getElementById("authority-suggestions");
+        const resetFiltersEl =
+            document.getElementById("reset-filters");
+
+        const kpiRequestsEl =
+            document.getElementById("kpi-requests");
+        const kpiRecipientsEl =
+            document.getElementById("kpi-recipients");
+        const kpiFamiliesEl =
+            document.getElementById("kpi-families");
+        const kpiFamiliesChildrenEl =
+            document.getElementById("kpi-families-children");
+
+        const topAuthoritiesEl =
+            document.getElementById("top-authorities");
+
+        const viewOverviewBtn =
+            document.getElementById("view-overview");
+        const viewTableBtn =
+            document.getElementById("view-table");
+        const overviewPanel =
+            document.getElementById("overview-panel");
+        const tablePanel = document.getElementById("table-panel");
+
+        const tableBodyEl =
+            document.getElementById("authority-table-body");
+        const tableCountEl =
+            document.getElementById("table-count");
+        const tablePageSizeEl =
+            document.getElementById("table-page-size");
+        const tablePrevEl =
+            document.getElementById("table-prev");
+        const tableNextEl =
+            document.getElementById("table-next");
+        
+        const themeToggleEl =
+            document.getElementById("theme-toggle");
+        const themeIconEl =
+            document.getElementById("theme-icon");
+        const htmlEl = document.documentElement;
+
+
+        // =============================
+        // Theme Management
+        // =============================
+        function applyTheme(theme) {
+            if (theme === 'dark') {
+                htmlEl.classList.add('dark');
+                themeIconEl.textContent = 'light_mode';
+            } else {
+                htmlEl.classList.remove('dark');
+                themeIconEl.textContent = 'dark_mode';
+            }
+            localStorage.setItem('theme', theme);
+            // Re-render charts for theme-specific colors/text
+            renderCharts();
+        }
+
+        function toggleTheme() {
+            state.theme = state.theme === 'dark' ? 'light' : 'dark';
+            applyTheme(state.theme);
+            updateViewToggleStyles(viewOverviewBtn.classList.contains('border-emerald-500/60') ? 'overview' : 'table');
+        }
+
+        function updateViewToggleStyles(activeView) {
+            const activeClasses = ["border-emerald-500/60", "bg-emerald-500/10", "text-emerald-300", "dark:border-emerald-500/60", "dark:bg-emerald-500/10", "dark:text-emerald-300", "text-emerald-700", "bg-emerald-50"];
+            const inactiveClasses = ["border-slate-700", "text-slate-400", "hover:bg-slate-800", "dark:border-slate-700", "dark:text-slate-400", "dark:hover:bg-slate-800", "border-gray-300", "text-gray-600", "hover:bg-gray-100"];
+
+            if (activeView === 'overview') {
+                viewOverviewBtn.classList.add(...activeClasses);
+                viewOverviewBtn.classList.remove(...inactiveClasses);
+                viewTableBtn.classList.add(...inactiveClasses);
+                viewTableBtn.classList.remove(...activeClasses);
+            } else {
+                viewTableBtn.classList.add(...activeClasses);
+                viewTableBtn.classList.remove(...inactiveClasses);
+                viewOverviewBtn.classList.add(...inactiveClasses);
+                viewOverviewBtn.classList.remove(...activeClasses);
+            }
+        }
+
+        // =============================
+        // אתחול מסננים
+        // =============================
+        function initFilters() {
+            // תקופות
+            const periods = Array.from(
+                new Set(allRows.map((r) => r.period).filter(Boolean))
+            ).sort();
+            periods.forEach((p) => {
+                const opt = document.createElement("option");
+                opt.value = String(p);
+                opt.textContent = p;
+                periodFilterEl.appendChild(opt);
+            });
+
+            // מחוזות
+            const regions = Array.from(
+                new Set(allRows.map((r) => r.region).filter(Boolean))
+            ).sort();
+            regions.forEach((r) => {
+                const opt = document.createElement("option");
+                opt.value = r;
+                opt.textContent = r;
+                regionFilterEl.appendChild(opt);
+            });
+
+            // רשויות - הכנת רשימה ייחודית
+            allAuthorities = Array.from(
+                new Set(allRows.map(r => r.authorityName).filter(Boolean))
+            ).sort((a, b) => a.localeCompare(b, 'he'));
+            
+            // --- Event Listeners ---
+            periodFilterEl.addEventListener("change", () => {
+                state.period = periodFilterEl.value;
+                state.tablePage = 0;
+                applyFiltersAndRender();
+            });
+
+            regionFilterEl.addEventListener("change", () => {
+                state.region = regionFilterEl.value;
+                state.tablePage = 0;
+                applyFiltersAndRender();
+            });
+
+            // Authority Filter: Input event for suggestions
+            authorityFilterEl.addEventListener("input", () => {
+                const query = authorityFilterEl.value.trim().toLowerCase();
+                state.authoritySearch = query;
+                state.tablePage = 0;
+                
+                renderSuggestions(query);
+                applyFiltersAndRender();
+            });
+
+            // Authority Filter: Hide suggestions when clicking outside
+            document.addEventListener('click', (event) => {
+                if (!authorityFilterEl.contains(event.target) && !authoritySuggestionsEl.contains(event.target)) {
+                    authoritySuggestionsEl.classList.add('hidden');
+                }
+            });
+
+
+            resetFiltersEl.addEventListener("click", () => {
+                state.period = "";
+                state.region = "";
+                state.authoritySearch = "";
+                state.tablePage = 0;
+                periodFilterEl.value = "";
+                regionFilterEl.value = "";
+                authorityFilterEl.value = "";
+                authoritySuggestionsEl.classList.add('hidden');
+                applyFiltersAndRender();
+            });
+            
+            themeToggleEl.addEventListener('click', toggleTheme);
+
+            // מצב תצוגה
+            viewOverviewBtn.addEventListener("click", () => {
+                overviewPanel.classList.remove("hidden");
+                tablePanel.classList.add("hidden");
+                updateViewToggleStyles('overview');
+            });
+
+            viewTableBtn.addEventListener("click", () => {
+                overviewPanel.classList.add("hidden");
+                tablePanel.classList.remove("hidden");
+                updateViewToggleStyles('table');
+            });
+            
+            // Set initial state for button styles
+            updateViewToggleStyles('overview');
+
+
+            tablePageSizeEl.addEventListener("change", () => {
+                state.tablePageSize =
+                    Number(tablePageSizeEl.value) || 25;
+                state.tablePage = 0;
+                renderTable();
+            });
+
+            tablePrevEl.addEventListener("click", () => {
+                if (state.tablePage > 0) {
+                    state.tablePage--;
+                    renderTable();
+                }
+            });
+
+            tableNextEl.addEventListener("click", () => {
+                const maxPage = Math.max(
+                    0,
+                    Math.ceil(filteredRows.length / state.tablePageSize) -
+                        1
+                );
+                if (state.tablePage < maxPage) {
+                    state.tablePage++;
+                    renderTable();
+                }
+            });
+        }
+
+        // =============================
+        // Authority Search Suggestions
+        // =============================
+        function renderSuggestions(query) {
+            authoritySuggestionsEl.innerHTML = '';
+
+            if (query.length < 2) {
+                authoritySuggestionsEl.classList.add('hidden');
+                return;
+            }
+
+            const matches = allAuthorities.filter(auth => 
+                auth.toLowerCase().includes(query)
+            ).slice(0, 10); // Limit to 10 suggestions
+
+            if (matches.length > 0) {
+                matches.forEach(auth => {
+                    const div = document.createElement('div');
+                    div.className = 'px-3 py-2 cursor-pointer hover:bg-slate-700/80 dark:hover:bg-slate-700/80 hover:bg-gray-100 dark:text-slate-300 text-gray-800 text-sm transition-colors';
+                    div.textContent = auth;
+                    div.addEventListener('click', () => {
+                        authorityFilterEl.value = auth;
+                        state.authoritySearch = auth.toLowerCase();
+                        authoritySuggestionsEl.classList.add('hidden');
+                        state.tablePage = 0;
+                        applyFiltersAndRender();
+                    });
+                    authoritySuggestionsEl.appendChild(div);
+                });
+                authoritySuggestionsEl.classList.remove('hidden');
+            } else {
+                authoritySuggestionsEl.classList.add('hidden');
+            }
+        }
+
+
+        // =============================
+        // סינון נתונים
+        // =============================
+        function applyFiltersAndRender() {
+            filteredRows = allRows.filter((r) => {
+                if (state.period && String(r.period) !== state.period)
+                    return false;
+                if (state.region && r.region !== state.region)
+                    return false;
+                if (state.authoritySearch) {
+                    const term =
+                        state.authoritySearch.toLowerCase();
+                    const name =
+                        (r.authorityName || "").toLowerCase();
+                    if (!name.includes(term)) return false;
+                }
+                return true;
+            });
+
+            // Ensure page is valid after filtering
+            const maxPage = Math.max(
+                0,
+                Math.ceil(filteredRows.length / state.tablePageSize) -
+                    1
+            );
+            if (state.tablePage > maxPage) {
+                state.tablePage = maxPage;
+            } else if (filteredRows.length === 0) {
+                state.tablePage = 0;
+            }
+
+
+            renderKPIs();
+            renderTopAuthorities();
+            renderCharts();
+            renderTable();
+        }
+
+        // =============================
+        // KPIs
+        // =============================
+        function formatNumber(num) {
+            return new Intl.NumberFormat("he-IL").format(num || 0);
+        }
+
+        function renderKPIs() {
+            const totalRequests = sumBy(filteredRows, (r) => r.requests);
+            const totalRecipients = sumBy(
+                filteredRows,
+                (r) => r.recipients
+            );
+            const totalFamilies = sumBy(filteredRows, (r) => r.families);
+            const totalFamiliesChildren = sumBy(
+                filteredRows,
+                (r) => r.familiesWithChildren
+            );
+
+            kpiRequestsEl.textContent = formatNumber(
+                totalRequests
+            );
+            kpiRecipientsEl.textContent = formatNumber(
+                totalRecipients
+            );
+            kpiFamiliesEl.textContent = formatNumber(
+                totalFamilies
+            );
+            kpiFamiliesChildrenEl.textContent = formatNumber(
+                totalFamiliesChildren
+            );
+        }
+
+        // =============================
+        // Top Authorities
+        // =============================
+        function renderTopAuthorities() {
+            // Group by authority name and sum up recipients/requests
+            const aggregatedByAuthority = {};
+            filteredRows.forEach(row => {
+                const key = row.authorityName || 'לא ידוע';
+                if (!aggregatedByAuthority[key]) {
+                    aggregatedByAuthority[key] = {
+                        authorityName: key,
+                        region: row.region || 'מחוז לא ידוע',
+                        recipients: 0
+                    };
+                }
+                aggregatedByAuthority[key].recipients += row.recipients;
+            });
+
+            const sorted = Object.values(aggregatedByAuthority).sort(
+                (a, b) => b.recipients - a.recipients
+            );
+            const top5 = sorted.slice(0, 5);
+
+            topAuthoritiesEl.innerHTML = "";
+            top5.forEach((r, index) => {
+                const li = document.createElement("li");
+                // Dark/Light classes applied dynamically via theme-related classes
+                li.className =
+                    "flex items-center justify-between gap-2 rounded-xl px-3 py-2 border dark:bg-slate-950/60 dark:border-slate-800 bg-gray-50 border-gray-200";
+                li.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="w-6 h-6 flex items-center justify-center rounded-full text-[0.7rem] font-bold border 
+                            dark:bg-emerald-800/50 dark:text-emerald-300 dark:border-emerald-700
+                            bg-emerald-100 text-emerald-800 border-emerald-300">${
+                            index + 1
+                        }</span>
+                        <div>
+                            <p class="text-[0.85rem] font-medium dark:text-slate-100 text-gray-800">${
+                                r.authorityName || "לא ידוע"
+                            }</p>
+                            <p class="text-[0.7rem] dark:text-slate-400 text-gray-500">${
+                                r.region || "מחוז לא ידוע"
+                            }</p>
+                        </div>
+                    </div>
+                    <div class="text-left rtl:text-right">
+                        <p class="text-[0.8rem] dark:text-slate-100 text-gray-800 flex items-center gap-1 font-semibold">
+                            ${formatNumber(r.recipients)}
+                            <span class="material-symbols-outlined text-sm dark:text-emerald-400 text-emerald-600">diversity_3</span>
+                        </p>
+                        <p class="text-[0.65rem] dark:text-slate-500 text-gray-500">מקבלי שירות</p>
+                    </div>
+                `;
+                topAuthoritiesEl.appendChild(li);
+            });
+
+            if (!top5.length) {
+                const li = document.createElement("li");
+                li.className = "text-red-400 text-[0.85rem] text-center p-4 dark:bg-red-900/20 rounded-xl dark:border-red-800 bg-red-100 border-red-300";
+                li.textContent =
+                    "לא נמצאו רשויות עבור המסננים הנוכחיים.";
+                topAuthoritiesEl.appendChild(li);
+            }
+        }
+
+        // =============================
+        // טבלה
+        // =============================
+        function renderTable() {
+            const start = state.tablePage * state.tablePageSize;
+            const end = start + state.tablePageSize;
+            const slice = filteredRows.slice(start, end);
+
+            tableBodyEl.innerHTML = "";
+
+            slice.forEach((r) => {
+                const tr = document.createElement("tr");
+                tr.className =
+                    "transition-colors border-b dark:border-slate-900 border-gray-200 dark:hover:bg-slate-900/80 hover:bg-gray-50";
+                tr.innerHTML = `
+                    <td class="px-3 py-2 whitespace-nowrap">${r.region || ""}</td>
+                    <td class="px-3 py-2 whitespace-nowrap font-medium">${
+                        r.authorityName || ""
+                    }</td>
+                    <td class="px-3 py-2 text-left rtl:text-right dark:text-slate-200 text-gray-800">${formatNumber(
+                        r.requests
+                    )}</td>
+                    <td class="px-3 py-2 text-left rtl:text-right dark:text-slate-200 text-gray-800">${formatNumber(
+                        r.recipients
+                    )}</td>
+                    <td class="px-3 py-2 text-left rtl:text-right dark:text-slate-200 text-gray-800">${formatNumber(
+                        r.families
+                    )}</td>
+                    <td class="px-3 py-2 text-left rtl:text-right dark:text-slate-200 text-gray-800">${formatNumber(
+                        r.familiesWithChildren
+                    )}</td>
+                    <td class="px-3 py-2 text-left rtl:text-right dark:text-slate-200 text-gray-800">${formatNumber(
+                        r.newImmigrants
+                    )}</td>
+                    <td class="px-3 py-2 text-left rtl:text-right dark:text-slate-200 text-gray-800">${formatNumber(
+                        r.male
+                    )}</td>
+                    <td class="px-3 py-2 text-left rtl:text-right dark:text-slate-200 text-gray-800">${formatNumber(
+                        r.female
+                    )}</td>
+                    <td class="px-3 py-2 text-left rtl:text-right dark:text-slate-200 text-gray-800">${formatNumber(
+                        r.age0_17
+                    )}</td>
+                    <td class="px-3 py-2 text-left rtl:text-right dark:text-slate-200 text-gray-800">${formatNumber(
+                        r.age18_25
+                    )}</td>
+                    <td class="px-3 py-2 text-left rtl:text-right dark:text-slate-200 text-gray-800">${formatNumber(
+                        r.age26_64
+                    )}</td>
+                    <td class="px-3 py-2 text-left rtl:text-right dark:text-slate-200 text-gray-800">${formatNumber(
+                        r.age65Plus
+                    )}</td>
+                `;
+                tableBodyEl.appendChild(tr);
+            });
+
+            const total = filteredRows.length;
+            if (!total) {
+                tableBodyEl.innerHTML = `
+                    <tr>
+                        <td colspan="13" class="px-3 py-8 text-center dark:text-slate-400 text-gray-500">
+                            אין נתונים להצגה עבור המסננים שנבחרו.
+                        </td>
+                    </tr>
+                `;
+            }
+
+            const from = total ? start + 1 : 0;
+            const to = Math.min(end, total);
+            tableCountEl.textContent = `מציג ${formatNumber(from)}-${formatNumber(to)} מתוך ${formatNumber(
+                total
+            )} רשומות`;
+
+            const maxPage = Math.max(
+                0,
+                Math.ceil(total / state.tablePageSize) - 1
+            );
+            tablePrevEl.disabled = state.tablePage <= 0;
+            tableNextEl.disabled = state.tablePage >= maxPage;
+        }
+
+        // =============================
+        // תרשימים (Chart.js)
+        // =============================
+        let regionChart, genderChart, ageChart, sectorChart, needsChart;
+
+        function destroyCharts() {
+            [regionChart, genderChart, ageChart, sectorChart, needsChart].forEach(
+                (c) => c && c.destroy()
+            );
+        }
+
+        function renderCharts() {
+            destroyCharts();
+
+            // Chart.js global settings for theme and RTL
+            const isDarkMode = htmlEl.classList.contains('dark');
+            Chart.defaults.color = isDarkMode ? "#e5e7eb" : "#374151"; // Light gray/Dark gray text
+            Chart.defaults.font.family = 'Rubik, sans-serif';
+            Chart.defaults.plugins.tooltip.rtl = true;
+            Chart.defaults.plugins.legend.rtl = true;
+
+
+            // מחוזות (Bar Chart)
+            const byRegion = groupBy(
+                filteredRows,
+                (r) => r.region || "לא ידוע"
+            );
+            const regionLabels = Array.from(byRegion.keys());
+            const regionValues = regionLabels.map((key) =>
+                sumBy(byRegion.get(key), (r) => r.recipients)
+            );
+
+            const regionCtx =
+                document.getElementById("region-chart");
+            if (regionCtx) {
+                regionChart = new Chart(regionCtx, {
+                    type: "bar",
+                    data: {
+                        labels: regionLabels,
+                        datasets: [
+                            {
+                                label: "מספר מקבלי שירות",
+                                data: regionValues,
+                                backgroundColor: isDarkMode ? "rgba(16, 185, 129, 0.9)" : "rgba(5, 150, 105, 0.9)", // Emerald
+                                borderRadius: 6,
+                            },
+                        ],
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                labels: { color: Chart.defaults.color, font: { family: "Rubik" } },
+                                display: false
+                            },
+                        },
+                        scales: {
+                            x: {
+                                ticks: {
+                                    color: isDarkMode ? "#9ca3af" : "#6b7280",
+                                    font: { family: "Rubik" },
+                                },
+                                grid: { display: false },
+                            },
+                            y: {
+                                ticks: {
+                                    color: isDarkMode ? "#9ca3af" : "#6b7280",
+                                    font: { family: "Rubik" },
+                                },
+                                grid: { color: isDarkMode ? "rgba(55,65,81,0.5)" : "rgba(209,213,219,0.7)" },
+                            },
+                        },
+                    },
+                });
+            }
+
+            // מין (Doughnut Chart)
+            const totalMale = sumBy(filteredRows, (r) => r.male);
+            const totalFemale = sumBy(filteredRows, (r) => r.female);
+            const totalGender = totalMale + totalFemale;
+
+            const genderCtx =
+                document.getElementById("gender-chart");
+            if (genderCtx) {
+                genderChart = new Chart(genderCtx, {
+                    type: "doughnut",
+                    data: {
+                        labels: ["זכר", "נקבה"],
+                        datasets: [
+                            {
+                                data: [totalMale, totalFemale],
+                                backgroundColor: [
+                                    "rgba(56,189,248,0.8)", // Sky Blue
+                                    "rgba(168,85,247,0.8)", // Violet
+                                ],
+                                hoverOffset: 8,
+                                borderWidth: 0,
+                            },
+                        ],
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: "bottom",
+                                labels: { color: Chart.defaults.color, font: { family: "Rubik", size: 12 } },
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: (context) => {
+                                        const value = context.parsed;
+                                        const percentage = totalGender > 0 ? ((value / totalGender) * 100).toFixed(1) + '%' : '0%';
+                                        return `${context.label}: ${formatNumber(value)} (${percentage})`;
+                                    }
+                                }
+                            }
+                        },
+                        cutout: "60%",
+                    },
+                });
+            }
+
+            // גיל (Bar Chart)
+            const age0_17 = sumBy(filteredRows, (r) => r.age0_17);
+            const age18_25 = sumBy(filteredRows, (r) => r.age18_25);
+            const age26_64 = sumBy(filteredRows, (r) => r.age26_64);
+            const age65Plus = sumBy(filteredRows, (r) => r.age65Plus);
+
+            const ageCtx = document.getElementById("age-chart");
+            if (ageCtx) {
+                ageChart = new Chart(ageCtx, {
+                    type: "bar",
+                    data: {
+                        labels: ["0-17", "18-25", "26-64", "65+"],
+                        datasets: [
+                            {
+                                label: "מספר מקבלי שירות",
+                                data: [age0_17, age18_25, age26_64, age65Plus],
+                                backgroundColor: "rgba(129,140,248,0.85)", // Indigo
+                                borderRadius: 6,
+                            },
+                        ],
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            x: {
+                                ticks: {
+                                    color: isDarkMode ? "#9ca3af" : "#6b7280",
+                                    font: { family: "Rubik" },
+                                },
+                                grid: { display: false },
+                            },
+                            y: {
+                                ticks: {
+                                    color: isDarkMode ? "#9ca3af" : "#6b7280",
+                                    font: { family: "Rubik" },
+                                },
+                                grid: { color: isDarkMode ? "rgba(55,65,81,0.5)" : "rgba(209,213,219,0.7)" },
+                            },
+                        },
+                    },
+                });
+            }
+
+            // מגזר (Doughnut Chart)
+            const jewish = sumBy(filteredRows, (r) => r.sectorJewish);
+            const arab = sumBy(filteredRows, (r) => r.sectorArab);
+            const other = sumBy(filteredRows, (r) => r.sectorOther);
+            const unknown = sumBy(filteredRows, (r) => r.sectorUnknown);
+            const totalSector = jewish + arab + other + unknown;
+
+            const sectorCtx =
+                document.getElementById("sector-chart");
+            if (sectorCtx) {
+                sectorChart = new Chart(sectorCtx, {
+                    type: "doughnut",
+                    data: {
+                        labels: ["יהודי", "ערבי", "אחר", "לא ידוע"],
+                        datasets: [
+                            {
+                                data: [jewish, arab, other, unknown],
+                                backgroundColor: [
+                                    "rgba(52,211,153,0.8)", // Green
+                                    "rgba(248,113,113,0.8)", // Red
+                                    "rgba(251,191,36,0.8)", // Amber
+                                    "rgba(148,163,184,0.9)", // Slate
+                                ],
+                                hoverOffset: 8,
+                                borderWidth: 0,
+                            },
+                        ],
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: "bottom",
+                                labels: { color: Chart.defaults.color, font: { family: "Rubik", size: 12 } },
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: (context) => {
+                                        const value = context.parsed;
+                                        const percentage = totalSector > 0 ? ((value / totalSector) * 100).toFixed(1) + '%' : '0%';
+                                        return `${context.label}: ${formatNumber(value)} (${percentage})`;
+                                    }
+                                }
+                            }
+                        },
+                        cutout: "55%",
+                    },
+                });
+            }
+
+            // תחומי נזקקות (Horizontal Bar Chart)
+            const funcBarrier = sumBy(
+                filteredRows,
+                (r) => r.barrierFunctional
+            );
+            const riskyBehaviors = sumBy(
+                filteredRows,
+                (r) => r.barrierRiskBehaviors
+            );
+            const violence = sumBy(
+                filteredRows,
+                (r) => r.barrierViolence
+            );
+            const none = sumBy(filteredRows, (r) => r.barrierNone);
+
+            const needsCtx =
+                document.getElementById("needs-chart");
+            if (needsCtx) {
+                needsChart = new Chart(needsCtx, {
+                    type: "bar",
+                    data: {
+                        labels: [
+                            "חסמים תפקודיים אישיים וחברתיים",
+                            "התנהגויות סיכוניות, שוליות חברתית ",
+                            "אלימות, ניצול והזנחה",
+                            "לא זוהתה נזקקות",
+                        ],
+                        datasets: [
+                            {
+                                label: "מספר תיקים",
+                                data: [funcBarrier, riskyBehaviors, violence, none],
+                                backgroundColor: isDarkMode ? "rgba(249,115,22,0.85)" : "rgba(234, 88, 12, 0.85)", // Orange
+                                borderRadius: 6,
+                            },
+                        ],
+                    },
+                    options: {
+                        indexAxis: "y",
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            x: {
+                                ticks: {
+                                    color: isDarkMode ? "#9ca3af" : "#6b7280",
+                                    font: { family: "Rubik" },
+                                },
+                                grid: { color: isDarkMode ? "rgba(55,65,81,0.5)" : "rgba(209,213,219,0.7)" },
+                            },
+                            y: {
+                                ticks: {
+                                    color: isDarkMode ? "#9ca3af" : "#6b7280",
+                                    font: { family: "Rubik" },
+                                    mirror: true, // helps with long RTL labels
+                                    padding: 8,
+                                },
+                                grid: { display: false },
+                            },
+                        },
+                    },
+                });
+            }
+        }
+
+        // =============================
+        // אתחול
+        // =============================
+        async function initDashboard() {
+            try {
+                // Initial theme application
+                applyTheme(state.theme);
+
+                // Initial loading state
+                kpiRequestsEl.textContent = "טוען...";
+                kpiRecipientsEl.textContent = "טוען...";
+                kpiFamiliesEl.textContent = "טוען...";
+                kpiFamiliesChildrenEl.textContent = "טוען...";
+                topAuthoritiesEl.innerHTML = '<li class="text-center text-slate-500 dark:text-slate-500 text-gray-400 text-sm py-4">...טוען נתונים...</li>';
+
+
+                const records = await fetchAllRecords();
+                allRows = records.map(normalizeApiRow);
+                filteredRows = [...allRows];
+
+                initFilters();
+                applyFiltersAndRender();
+            } catch (err) {
+                console.error("API error", err);
+                const errorMessage = err.message.includes("API") ? err.message : "אירעה שגיאה קריטית בטעינת הנתונים.";
+                
+                kpiRequestsEl.textContent = "שגיאה!";
+                kpiRecipientsEl.textContent = "";
+                kpiFamiliesEl.textContent = "";
+                kpiFamiliesChildrenEl.textContent = "";
+
+                topAuthoritiesEl.innerHTML = "";
+                const li = document.createElement("li");
+                li.className = "text-red-400 text-[0.85rem] text-center p-4 dark:bg-red-900/20 rounded-xl dark:border-red-800 bg-red-100 border-red-300";
+                li.textContent = errorMessage;
+                topAuthoritiesEl.appendChild(li);
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", initDashboard);
+    </script>
+</body>
+</html>
